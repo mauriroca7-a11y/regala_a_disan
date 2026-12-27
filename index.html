@@ -230,6 +230,10 @@ textarea{height:8em;resize:none}
 .ask img{height:34vh;image-rendering:pixelated}
 .ask>div{flex:1}
 #modal .q{white-space:pre-line}
+.final{display:flex;gap:1em;align-items:center;justify-content:center}
+.final img{height:82vh;max-width:52vw;object-fit:contain;border-radius:10px;-webkit-touch-callout:default;pointer-events:auto}
+.final .acts{display:flex;flex-direction:column;gap:.6em}
+@media (orientation:portrait){.final{flex-direction:column}.final img{height:auto;max-width:76vw;max-height:52vh}}
 #s-title{flex-direction:column;justify-content:flex-start;gap:0}
 </style>
 </head>
@@ -686,7 +690,7 @@ $('#tabF').onclick=()=>{ME.mode='foto';keep();renderDoll()};
 
 /* ---------- Entrega y buzón ---------- */
 const WHATSAPP='59169469819';
-const giftCard=()=>`🎉 ¡Feliz cumpleaños, Disan! 🎂\n\n¡Logré cumplir tu reto! Crucé todas las puertas y aquí está tu regalo 🎁\n\n${ME.gift} ${ME.msg}\n\nCon cariño, ${ME.name} 💕`;
+const giftCard=()=>`¡Logré cumplir tu reto! Crucé todas las puertas y aquí está tu regalo 🎁\n\n${ME.gift} ${ME.msg}\n\nCon cariño, ${ME.name} 💕`;
 function sendWA(){location.href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(giftCard())}
 async function upload(){
   const c=document.createElement('canvas');paintDoll(c,ME);
@@ -698,15 +702,62 @@ function deliver(){
   G.sent=true;G.state='end';sfx.win();store.set('regala_sala',0);setHud(false);
   setTimeout(()=>{show('end');finish()},1600);
 }
+/* ---------- Imagen del regalo ---------- */
+function wrapText(c,text,max){
+  const out=[];
+  for(const par of text.split('\n')){
+    let line='';
+    for(let word of par.split(' ')){
+      while(c.measureText(word).width>max){let n=word.length;const ch=Array.from(word);n=ch.length;while(n>1&&c.measureText(ch.slice(0,n).join('')).width>max)n--;if(line){out.push(line);line=''}out.push(ch.slice(0,n).join(''));word=ch.slice(n).join('')}
+      const t=line?line+' '+word:word;
+      if(line&&c.measureText(t).width>max){out.push(line);line=word}else line=t;
+    }
+    out.push(line);
+  }
+  return out;
+}
+function makeCard(){
+  const c=document.createElement('canvas');c.width=1080;c.height=1350;const x=c.getContext('2d');
+  const gr=x.createLinearGradient(0,0,0,1350);gr.addColorStop(0,'#3a1a86');gr.addColorStop(1,'#0a0f3a');x.fillStyle=gr;x.fillRect(0,0,1080,1350);
+  const cols=['#ffd23d','#ff4b8b','#5ee1ff','#35c24a','#b08cff'];
+  for(let i=0;i<110;i++){x.fillStyle=cols[i%5];x.globalAlpha=.75;x.fillRect(hash(i,1,2)*1070,hash(i,3,4)*760,10,18)}
+  x.globalAlpha=1;x.textAlign='center';x.textBaseline='middle';
+  x.fillStyle='#ffd23d';x.font='900 82px sans-serif';x.fillText('¡REGALO ENTREGADO!',540,95);
+  x.fillStyle='#fff';x.font='bold 42px sans-serif';x.fillText('Logré cumplir tu reto',540,180);
+  /* suelo y muñequitos */
+  x.fillStyle='rgba(0,0,0,.35)';[270,800].forEach(px=>{x.beginPath();x.ellipse(px,765,150,22,0,0,6.3);x.fill()});
+  x.imageSmoothingEnabled=false;
+  const doll=document.createElement('canvas');paintDoll(doll,ME);x.drawImage(doll,270-168,766-602,336,616);
+  if(SPR.maudi.ready){const h=560,w=h*SPR.maudi.w/SPR.maudi.h;x.drawImage(SPR.maudi.img,800-w/2,766-h,w,h)}
+  /* regalo en la mano */
+  const bx=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+  bx(420,520,170,125,ME.wrap);bx(408,490,194,36,ME.wrap);bx(408,526,194,9,'#0004');bx(489,490,32,155,'#ffe14d');bx(452,458,44,32,'#ffe14d');bx(514,458,44,32,'#ffe14d');
+  x.font='70px sans-serif';x.fillStyle='#fff';x.fillText('💕',540,345);
+  /* mensaje */
+  bx(60,800,960,490,'#f6e2b3');x.strokeStyle='#a9713c';x.lineWidth=10;x.strokeRect(60,800,960,490);
+  const text=(ME.gift+' '+ME.msg).replace(/\n{2,}/g,'\n');let size=52,lines;
+  do{x.font=size+'px serif';lines=wrapText(x,text,890);if(lines.length*size*1.25<=370)break;size-=2}while(size>18);
+  x.fillStyle='#3a2412';const lh=size*1.25,top=1015-lines.length*lh/2+lh/2;
+  lines.forEach((l,k)=>x.fillText(l,540,top+k*lh));
+  x.font='italic bold 40px serif';x.fillText('Con cariño, '+ME.name+' 💕',540,1245);
+  return c;
+}
 async function finish(){
   const box=$('#endBox');
-  const ui=(status,btns)=>{box.innerHTML=`<div class="winban">¡REGALO ENTREGADO!</div><p>${status}</p><div class="note">${esc(giftCard())}</div><div class="row">${btns}<button class="btn orange" id="eHome">🏠 Inicio</button></div>`;
-    $('#eHome').onclick=()=>{goTitle()};const w=$('#eWa');if(w)w.onclick=sendWA;const t=$('#eRetry');if(t)t.onclick=finish;};
-  const wa='<button class="btn green" id="eWa">📲 Enviar mi regalo a Disan</button>';
-  if(!DB_URL){ui('Llegaste hasta Disan 💖 Toca el botón verde y luego envía el mensaje.',wa);return}
-  box.innerHTML='<p>Entregando tu regalo… 💌</p>';
-  try{await upload();ui('Disan lo encontrará en su buzón 💌',wa)}
-  catch(e){ui('No se pudo guardar en el buzón (revisa tu internet). Reintenta o mándalo por WhatsApp.','<button class="btn purple" id="eRetry">↻ Reintentar</button>'+wa)}
+  if(DB_URL){box.innerHTML='<p>Entregando tu regalo… 💌</p>';try{await upload()}catch(e){toast('No se pudo guardar en el buzón')}}
+  const url=makeCard().toDataURL('image/jpeg',.9);
+  const bin=atob(url.split(',')[1]),arr=Uint8Array.from(bin,ch=>ch.charCodeAt(0));
+  const blob=new Blob([arr],{type:'image/jpeg'});
+  let file=null;try{file=new File([blob],'regalo-para-disan.jpg',{type:'image/jpeg'})}catch(e){}
+  const canShare=!!(file&&navigator.canShare&&navigator.canShare({files:[file]}));
+  box.innerHTML=`<div class="final"><img id="eCard" src="${url}" alt="Tu regalo para Disan"><div class="acts">
+    <button class="btn blue" id="eDown">⬇️ Descargar imagen</button>
+    ${canShare?'<button class="btn purple" id="eShare">🖼️ Enviar la imagen</button>':''}
+    <button class="btn green" id="eWa">💬 Enviar solo el mensaje</button>
+    <button class="btn orange" id="eHome">🏠 Inicio</button></div></div>`;
+  $('#eHome').onclick=()=>{goTitle()};$('#eWa').onclick=sendWA;
+  $('#eDown').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download='regalo-para-disan.jpg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Imagen descargada. Si no aparece, mantén presionada la foto')};
+  if(canShare)$('#eShare').onclick=()=>navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')toast('No se pudo compartir: descarga la imagen')});
 }
 async function openBox(){
   const clave=$('#clave').value.trim(),list=$('#gifts');if(!clave)return;
